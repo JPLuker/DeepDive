@@ -298,7 +298,8 @@ the pacing work. Neither has been looked at properly.
 **Empty.** This session ran every TESTING.md check that needs no
 device, fixed eight things (CLAUDE.md, 2.9.159), and added the
 "Promote tested release" workflow. Windows and Linux are built at
-2.9.159 again.
+2.9.159 again, and all three UNTESTED pre-releases (Android, Linux,
+Windows) published with checksums that match GitHub's own.
 
 ### 2. Joseph's queue
 
@@ -312,7 +313,23 @@ device, fixed eight things (CLAUDE.md, 2.9.159), and added the
    the platforms tested and who tested on what. It tags and publishes.
 4. Still open from before: the quota run for the duplicate scan,
    artist photo permission, retaking the landing screenshots, #21's
-   Settings reorganisation.
+   Settings reorganisation, and the `library-cache.js` window.
+
+Claude's recommendations on three of those (15 Dec), for Joseph to
+accept or overrule:
+
+- **Duplicate search:** leave it hidden behind Show incomplete
+  features for 3.0. Dives already flag duplicates per artist, and the
+  whole-library scan has never finished a quota run, so shipping it
+  visible would promise something unproven. Decide after the quota run.
+- **Liked Songs cache:** keep 24 hours for 3.0. New likes are picked up
+  on every read; only an unliked song can linger, for up to a day.
+  Shorter costs a full library read more often. Revisit if Spotify's
+  terms are read as needing session-only.
+- **Artist photos:** keep the hold. They appear only inside the app
+  screenshots, as Joseph allowed on 7 Sept. Send the four emails before
+  3.0 is promoted anywhere public, and swap the screenshots for any
+  artist who says no.
 
 ---
 
