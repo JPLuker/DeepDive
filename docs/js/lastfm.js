@@ -56,6 +56,31 @@ export function hasKey() {
   return !!getKey();
 }
 
+/**
+ * Ask Last.fm whether a key works before keeping it.
+ *
+ * "invalid" only when Last.fm itself says the key is bad or suspended.
+ * Anything else that stops the check (offline, rate limit, an outage)
+ * is "unchecked": the key may be fine, so the caller keeps it and says
+ * it couldn't be checked. Not paced or cached: one request, on a
+ * button press.
+ */
+export async function checkKey(key) {
+  const k = (key || "").trim();
+  if (!/^[0-9a-f]{32}$/i.test(k)) return "format";
+  const qs = new URLSearchParams({ method: "artist.getInfo", artist: "Cher", autocorrect: "0", api_key: k, format: "json" });
+  let body = null;
+  try {
+    const resp = await fetch(`${BASE}?${qs}`, { headers: { Accept: "application/json" } });
+    try { body = await resp.json(); } catch (e) { body = null; }
+    if (body && (body.error === ERR_INVALID_KEY || body.error === ERR_KEY_SUSPENDED)) return "invalid";
+    if (!resp.ok || !body || body.error) return "unchecked";
+  } catch (e) {
+    return "unchecked";
+  }
+  return "ok";
+}
+
 export class LastfmError extends Error {
   constructor(code, message) {
     super(message || `Last.fm error ${code}`);

@@ -3,6 +3,26 @@
 > Entries before 2.9.133 for the 2.x rewrite were never backfilled. That
 > record lives in the git log and `ROADMAP.md`'s "Shipped since".
 
+## 2.9.159
+- Fixed: reloading during setup no longer moves you to a different
+  step. Step 2 used to go back to step 1, and step 3 jumped ahead to 4.
+- A Client ID or Last.fm key with the right length but a wrong
+  character now says so, instead of "This one is 32".
+- A failed Spotify sign-in now explains itself in a sentence instead of
+  showing a code like "state_mismatch" or a line of JSON.
+- A Last.fm key is checked with Last.fm before it's saved. A key Last.fm
+  refuses isn't kept, and the message says to check you copied the API
+  key and not the shared secret.
+- Fixed: if Last.fm was down, Find my genres finished with nothing and
+  no message, and trying again did nothing until a reload. It now says
+  Last.fm couldn't be reached, and trying again asks again.
+- A damaged backup file now says it's damaged and that nothing changed,
+  instead of a parser error.
+- Fixed: in the Linux app, dropdowns such as Sort by looked empty in
+  dark mode. They're drawn in DeepDive's own colours now.
+- Dialogs keep keyboard focus inside them while open and hand it back
+  when closed.
+
 ## 2.9.158
 - Fixed: playlist covers showed as broken images in the app. Covers
   uploaded to Spotify come from a host the app wasn't allowed to load.

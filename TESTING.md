@@ -1,34 +1,35 @@
 # Testing notes
 
-## Check this build — 2.9.158
+## Check this build — 2.9.159
 
-Just this build's checks, so a round takes minutes. The full pass plan
-starts below. Install the APK from the 2.9.158 Android release, or let
-Settings → Updates fetch it. 13 to 21 are new; the rest carry over.
+Your final test: only what needs your phone, Lappy or your Spotify
+account. Everything else was run on 15 Dec in the Linux app's browser
+engine against a fake Spotify (CLAUDE.md, 2.9.159). Phone: the
+2.9.159 APK, or Settings → Updates. Lappy: the 2.9.159 .deb or
+Flatpak from the Linux release.
 
-19. [ ] Tidy up playlists: covers show (DeepDive's own uploaded ones included), no broken-image icons anywhere
-20. [ ] Tap the circular arrows on one dive playlist: it refreshes just that one with no picker, shows the review, and Back returns to the list
-21. [ ] Export Liked Songs and Export backup open Android's Save dialog; pick a folder and the file is there, with a message saying it saved. Back out of the dialog: "Not saved."
+**Phone**
+1. [ ] Installs over your current app; crate and history are still there
+2. [ ] Settings → Disconnect, then Connect Spotify: after approving, you land on Home
+3. [ ] Dive an artist you know well with lots of releases: the bar climbs steadily, the notification's percentage matches (#19), and the "New to you" songs really aren't in your Liked Songs
+4. [ ] Search "idk", pick it from the list, choose Dip: the dip is idk's (#18)
+5. [ ] Make a playlist from that dive: it's in Spotify with the same songs, and its cover shows
+6. [ ] Like one song from a dive playlist in Spotify, then Dives → Refresh dive playlists: the review takes out just that one; Apply removes it
+7. [ ] Settings → Advanced → Last.fm: paste your key and Save: "Last.fm key saved." Then Mixes → Find my genres fills in genres
+8. [ ] Export backup and Export Liked Songs open the Save dialog, and the files are where you put them
+9. [ ] Settings reads well on the phone, nothing cramped or cut off (#21)
 
-13. [ ] Settings → Tidy up playlists opens its own screen: newest first, each with songs and how long ago; dates fill in over a few seconds the first time
-14. [ ] Tap a playlist's name: it opens in Spotify. Tap the bin on one: it goes, with no question asked
-15. [ ] Remove older than 30 days: asks first, then removes only those, and the count updates
-16. [ ] Tap the circular arrows on a dive playlist: Refresh opens with only that one ticked; Back returns to the playlists screen
-17. [ ] In the Android app, Settings → Export Liked Songs: a CSV lands in Downloads and opens in Sheets with one row per liked song. With a Last.fm key, say yes to looking up genres and the Genres column is filled
-18. [ ] In the Android app, Settings → Advanced → Export backup: "Backup saved to Downloads." and the .json is there
+**Lappy**
+10. [ ] Install the .deb or Flatpak and Connect Spotify: after approving in the browser, the same DeepDive window comes forward on Home (#20)
+11. [ ] Dark theme, finish a dive: "Sort by" reads "Album order (discography)", not a blank white box
+12. [ ] In the Dip or Dive chooser, Tab stays inside it and Escape closes it
+13. [ ] On a fresh install, Restore from a backup with the file from 8: your crate is there after signing in
 
-1. [ ] Installs over 2.9.148 (or earlier) without uninstalling; crate and history are still there
-2. [ ] Search "idk", pick it from the list, choose Dip: the dip is idk's, not "Artist Unknown" (#18)
-3. [ ] Type a name Spotify doesn't have exactly: the chooser says "Closest match on Spotify"
-4. [ ] Dive an artist with many releases: the bar climbs steadily through "Reading … releases" (#19)
-5. [ ] During that dive, pull down notifications: one job, and its percentage matches the app's (#19)
-6. [ ] Start a Dip and pull down notifications straight away: it's there (#19)
-7. [ ] Settings → Advanced, dark theme: Export backup and Import backup are readable filled buttons
-8. [ ] Dives → Refresh dive playlists lists your dive playlists, all ticked, no dips or mixes
-9. [ ] Like one song from a dive playlist in Spotify, then Refresh: the review takes out just that one; Apply removes it
-10. [ ] With all playlists ticked, Add new releases is off and won't turn on; tick just one and it can, and the refresh re-dives that artist and adds only songs you haven't liked
-12. [ ] Export a backup on the web (Settings → Advanced). On a fresh install of the app, tap Restore from a backup on the first screen: it goes straight to Connect Spotify, and your crate is there after signing in
-11. [ ] On Lappy, install the 2.9.156 .deb or Flatpak, sign in: after approving in the browser, the same DeepDive window comes forward and lands on Home (not Connect). Same on Windows with the Setup .exe
+**Windows, if you want it in 3.0**
+14. [ ] The Setup .exe installs, and signing in brings the same window back on Home
+
+The 2.9.158 list (covers, single refresh, Save dialog) is covered by
+5, 6 and 8.
 
 ---
 
@@ -271,8 +272,9 @@ real response.
 - [ ] An artist's popular tracks resolve to real tracks
 - [ ] A Last.fm outage degrades only the affected feature — the rest of
       the app keeps working
-- [ ] The key is never shown back in full, and never leaves in a
-      diagnostic blob or a backup
+- [ ] The key never leaves in a diagnostic blob. (It does go in a
+      backup since 2.9.155, by request. Settings still shows it in
+      full; Last.fm puts it in every request URL, so it isn't secret.)
 
 ## 13. Backup and restore
 
@@ -281,13 +283,16 @@ against clearing site data. **Needs two browsers.**
 
 - [ ] Export produces a file
 - [ ] It contains crate, history, settings and blocked artists
-- [ ] It contains **no** Client ID and **no** Last.fm key
+- [ ] It contains the Client ID and Last.fm key (since 2.9.155) but
+      never the Spotify sign-in
 - [ ] Import into a second browser restores all of the above
-- [ ] The second browser still needs its own Client ID, and says so
+- [ ] The second browser goes straight to Connect Spotify, because the
+      backup brought the Client ID
 - [ ] A backup from a newer version is refused with a readable reason
       rather than partially applied
 - [ ] A corrupt file fails cleanly and leaves existing data untouched
-- [ ] Import is confirmed before it overwrites anything
+- [ ] Import never overwrites: it only fills what this device doesn't
+      have yet (merge, since 2.9.155), so it doesn't ask first
 
 ## 14. Settings
 

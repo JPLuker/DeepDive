@@ -101,7 +101,10 @@ check('progress is reported', /if \(onProgress\) onProgress\(done, artists\.leng
 check('cost is stated before spending it', /one request per artist/.test(src));
 // A bad key fails identically for every artist, so stop on the first.
 check('a rejected key stops the run', /if \(e && e\.suspended\) throw e;/.test(src));
-check('one artist failing does not stop the rest', /_genreTags\.set\(key, \[\]\);/.test(src));
+check('one artist failing does not stop the rest', /failed\+\+;\s*\n\s*\}/.test(src));
+// 2.9.159: a failure used to be stored as "no tags", so after an outage
+// Find my genres did nothing until a reload. It is asked again now.
+check('a failed artist is asked again next run', !/_genreTags\.set\(key, \[\]\);/.test(src));
 // Without a key the section explains rather than breaking.
 // 2.9.58, Joseph's call: without a key there's nothing under Genres,
 // so no heading. Features that need a key are dimmed with the reason.

@@ -39,7 +39,7 @@ import { saveFile, savedLine } from "./files.js";
 // Build marker. Twice now, diagnosing a problem has meant reasoning
 // about which version was actually loaded from indirect evidence — slow
 // and easy to get wrong. Showing it removes the guesswork.
-export const BUILD = "2.9.158";
+export const BUILD = "2.9.159";
 
 // The public site. Needed only where a relative link cannot work: in a
 // native shell "../" is the bundle root, which has no landing page in
@@ -232,8 +232,8 @@ async function refreshLibrary() {
 
 function navigate(view) {
   if (_libraryRead && !_libraryRead.controller.signal.aborted) return;
-  if (!auth.getClientId()) return renderSetup();
-  if (!auth.isLoggedIn()) return renderConnect();
+  if (!auth.getClientId()) return renderSetupResume();
+  if (!auth.isLoggedIn()) return renderConnectResume();
   if (view === "home") return renderHome();
   if (view === "scrub") return renderScrubForm();
   if (view === "watchlist") return renderCrate();
@@ -274,8 +274,39 @@ function setOnboarding(on) {
   document.body.classList.toggle("onboarding", !!on);
 }
 
+// Which setup screen this tab is on, so a reload lands back on it. Two
+// steps keep nothing until their button is pressed (the Client ID, and
+// the optional Last.fm key), so without this a reload on step 2 went
+// back to step 1 and a reload on step 3 skipped ahead to step 4.
+// sessionStorage: it belongs to this tab's setup and nothing else.
+const ONBOARD_STEP_KEY = "deepdive_onboard_step";
+function onboardStepSaved() {
+  try { return sessionStorage.getItem(ONBOARD_STEP_KEY) || ""; } catch { return ""; }
+}
+
+/** Step 1, or step 2 if this tab was on it when it reloaded. */
+function renderSetupResume() {
+  return onboardStepSaved() === "client" ? renderClientStep() : renderSetup();
+}
+
+/** Step 4, or the optional step 3 if this tab was on it when it reloaded. */
+function renderConnectResume() {
+  return (onboardStepSaved() === "lastfm" && !lastfm.getKey()) ? renderLastfmStep() : renderConnect();
+}
+
+/** What's wrong with a 32-character hex value, in words. */
+// Last.fm answered and said no. The shared secret is the usual mix-up:
+// it sits right under the key on Last.fm's page and looks the same.
+const LASTFM_KEY_REFUSED = "Last.fm doesn't recognise that key, so it wasn't saved. Check you copied the API key, not the shared secret.";
+function hexKeyProblem(what, v) {
+  return v.length === 32
+    ? `${what} uses only the numbers 0 to 9 and the letters a to f.`
+    : `${what} is 32 letters and numbers. This one is ${v.length}.`;
+}
+
 function onboardShell(step, body) {
   setOnboarding(true);
+  try { sessionStorage.setItem(ONBOARD_STEP_KEY, step); } catch { /* storage blocked: a reload starts the step over */ }
   const n = ONBOARD_STEPS.indexOf(step) + 1;
   return `
     <div class="onboard">
@@ -391,7 +422,7 @@ function renderClientStep() {
     go.disabled = !ok;
     note.className = "onboard-check" + (v && !ok ? " bad" : ok ? " good" : "");
     note.textContent = !v ? "" : ok ? "That looks right."
-      : `A Client ID is 32 letters and numbers. This one is ${v.length}.`;
+      : hexKeyProblem("A Client ID", v);
   };
   input.addEventListener("input", check);
   check();
@@ -429,19 +460,48 @@ function renderLastfmStep() {
     save.disabled = !ok;
     note.className = "onboard-check" + (v && !ok ? " bad" : ok ? " good" : "");
     note.textContent = !v ? "" : ok ? "That looks right."
-      : `A Last.fm key is 32 letters and numbers. This one is ${v.length}.`;
+      : hexKeyProblem("A Last.fm key", v);
   };
   input.addEventListener("input", check);
   check();
   // Wrapped: handed straight to addEventListener, renderConnect would
   // take the click event as an error message.
   document.getElementById("onboard-skip").addEventListener("click", () => renderConnect());
-  save.addEventListener("click", () => {
+  save.addEventListener("click", async () => {
     const v = input.value.trim();
     if (!CLIENT_ID_RE.test(v)) return;
+    save.disabled = true;
+    note.className = "onboard-check";
+    note.textContent = "Checking the key with Last.fm…";
+    const result = await lastfm.checkKey(v);
+    if (result === "invalid") {
+      save.disabled = false;
+      note.className = "onboard-check bad";
+      note.textContent = LASTFM_KEY_REFUSED;
+      return;
+    }
     lastfm.setKey(v);
     renderConnect();
   });
+}
+
+/**
+ * What a failed sign-in means, in words. The codes come from Spotify's
+ * redirect (access_denied), from our own state check, or from the token
+ * exchange. Until 2.9.159 the raw code was shown after "Spotify said:",
+ * so a mismatched state read "Spotify said: state_mismatch" (Spotify
+ * said no such thing) and a refused exchange showed a line of JSON.
+ */
+export function connectErrorText(code) {
+  const c = String(code || "");
+  if (c === "access_denied") return "Spotify wasn't given access. Connect again when you're ready.";
+  if (c === "state_mismatch") return "That sign-in didn't match the one DeepDive started, so it wasn't used. Connect again.";
+  if (c === "connect_failed") return "DeepDive couldn't finish connecting. Connect again.";
+  if (c.startsWith("token_exchange_failed")) {
+    if (/invalid_client/.test(c)) return "Spotify doesn't recognise this Client ID. Go back to step 1 and check it.";
+    return "Spotify didn't accept the sign-in. Connect again, and if it happens twice, check the steps before this one.";
+  }
+  return `Spotify said: ${c}. Connect again, or check the steps before this one.`;
 }
 
 /**
@@ -458,7 +518,7 @@ function renderConnect(error = "") {
     <div class="onboard-connect">
       <h1 class="onboard-title">Connect Spotify</h1>
       <p class="onboard-lede">Spotify will ask you to allow DeepDive into your library and playlists. Nothing is changed without you choosing it.</p>
-      ${error ? `<p class="onboard-check bad">Spotify said: ${esc(error)}. Try again, or check the steps before this one.</p>` : ""}
+      ${error ? `<p class="onboard-check bad">${esc(connectErrorText(error))}</p>` : ""}
       <div class="onboard-actions onboard-actions-center">
         <button class="btn btn-primary" id="connect-btn">Connect Spotify</button>
       </div>
@@ -2164,7 +2224,8 @@ function openCardModal(card) {
   if (exportBtnEl) exportBtnEl.classList.toggle("hidden", simple);
 
   modal.classList.remove("hidden");
-  const close = () => modal.classList.add("hidden");
+  const releaseFocus = holdFocus(modal);
+  const close = () => { modal.classList.add("hidden"); releaseFocus(); };
 
   // Rebind cleanly so handlers don't accumulate across openings.
   const goEl = document.getElementById("card-go");
@@ -2515,9 +2576,11 @@ function openIntentModal(artistName, { force = false, chroma = false } = {}) {
 
 
   modal.classList.remove("hidden");
+  const releaseFocus = holdFocus(modal);
 
   const close = () => {
     modal.classList.add("hidden");
+    releaseFocus();
     document.body.classList.remove("demo-chroma-chooser");
   };
   const confirm = ({ dip = false } = {}) => {
@@ -4568,6 +4631,49 @@ function renderScrubResults(r) {
  *
  * Returns a promise so callers read the same as before.
  */
+/**
+ * Keep keyboard focus inside an open dialog, and give it back on close.
+ *
+ * TESTING.md section 20. Until 2.9.159 the chooser opened with focus
+ * still on the search button, so Tab walked the page behind the dialog.
+ * Returns release(); calling it twice is harmless. A dialog hidden some
+ * other way lets go on the next key press.
+ */
+function holdFocus(backdrop, first) {
+  if (backdrop.__releaseFocus) backdrop.__releaseFocus(false);
+  const before = document.activeElement;
+  const focusables = () => [...backdrop.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
+  let held = true;
+  const release = (restore = true) => {
+    if (!held) return;
+    held = false;
+    backdrop.__releaseFocus = null;
+    document.removeEventListener("keydown", onKey, true);
+    if (restore && before && before.isConnected && typeof before.focus === "function") before.focus();
+  };
+  function onKey(e) {
+    if (!backdrop.isConnected || backdrop.classList.contains("hidden")) { release(false); return; }
+    if (e.key !== "Tab") return;
+    const list = focusables();
+    if (!list.length) return;
+    const i = list.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); list[list.length - 1].focus(); }
+    else if (!e.shiftKey && (i === -1 || i === list.length - 1)) { e.preventDefault(); list[0].focus(); }
+  }
+  document.addEventListener("keydown", onKey, true);
+  backdrop.__releaseFocus = release;
+  const focusIn = () => {
+    const target = (first && first.isConnected) ? first : focusables()[0];
+    if (target) target.focus();
+  };
+  focusIn();
+  // Some dialogs redraw their contents just after opening, which drops
+  // the focused element and leaves focus on the page behind.
+  setTimeout(() => { if (held && !backdrop.contains(document.activeElement)) focusIn(); }, 60);
+  return release;
+}
+
 function confirmDialog({ title, body, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, dismissible = true }) {
   return new Promise((resolve) => {
     const wrap = document.createElement("div");
@@ -4583,7 +4689,8 @@ function confirmDialog({ title, body, confirmLabel = "Confirm", cancelLabel = "C
         </div>
       </div>`;
     document.body.appendChild(wrap);
-    const done = (v) => { wrap.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+    let releaseFocus = () => {};
+    const done = (v) => { releaseFocus(); wrap.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
     function onKey(e) {
       if (e.key === "Escape" && dismissible) done(false);
       if (e.key === "Enter") done(true);
@@ -4592,7 +4699,7 @@ function confirmDialog({ title, body, confirmLabel = "Confirm", cancelLabel = "C
     wrap.querySelector('[data-c="no"]').addEventListener("click", () => done(false));
     wrap.addEventListener("click", (e) => { if (dismissible && e.target === wrap) done(false); });
     document.addEventListener("keydown", onKey);
-    wrap.querySelector('[data-c="yes"]').focus();
+    releaseFocus = holdFocus(wrap, wrap.querySelector('[data-c="yes"]'));
   });
 }
 
@@ -4797,8 +4904,9 @@ async function renderGenreSection() {
       // it behind a line of small text made it look stuck.
       showDiveScreen(`Finding your genres…`, cancelGenreFetch);
       setDiveHeading("Finding your genres");
+      let result;
       try {
-        await fetchGenreTags(list, (done, total) => {
+        result = await fetchGenreTags(list, (done, total) => {
           updateDiveScreen(
             Math.round((done / total) * 100),
             `Asking Last.fm about ${total} artists… ${done} done`
@@ -4813,7 +4921,11 @@ async function renderGenreSection() {
         return;
       }
       hideDiveScreen();
-      renderGenreSection();
+      // Awaited: it redraws this section, which would wipe the note.
+      await renderGenreSection();
+      const note = genreFailureNote(result);
+      const progress = document.getElementById("genre-progress");
+      if (note && progress) progress.innerHTML = `<p class="empty-note">${esc(note)}</p>`;
     };
 
     document.getElementById("genre-go").addEventListener("click", () => run(artists.slice(0, n)));
@@ -5967,8 +6079,9 @@ async function fetchGenreTags(artists, onProgress) {
           // A suspended or invalid key will fail for every artist, so
           // stop rather than working through hundreds to learn it once.
           if (e && e.suspended) throw e;
+          // Left out of _genreTags so the next run asks again. Storing
+          // an empty list here made an outage permanent for the session.
           failed++;
-          _genreTags.set(key, []);
         }
       }
       done++;
@@ -5981,6 +6094,13 @@ async function fetchGenreTags(artists, onProgress) {
 }
 
 function cancelGenreFetch() { _genreCancel = true; }
+
+/** What to say when Last.fm didn't answer for some artists, or "" when it did. */
+export function genreFailureNote(result) {
+  if (!result || !result.failed) return "";
+  if (result.failed >= result.done) return "Last.fm couldn't be reached, so no genres came back. Try again in a while.";
+  return `Last.fm didn't answer for ${result.failed} of ${result.done} artists. Find my genres again to fill them in.`;
+}
 
 // ---- api trouble banner ----
 //
@@ -6619,11 +6739,20 @@ function renderSettings() {
 
   const lfmInput = document.getElementById("set-lastfm-key");
   if (lfmInput) lfmInput.value = lastfm.getKey();
-  document.getElementById("set-save-lastfm")?.addEventListener("click", () => {
+  const lfmSave = document.getElementById("set-save-lastfm");
+  lfmSave?.addEventListener("click", async () => {
     const v = lfmInput.value.trim();
-    lastfm.setKey(v);
     // Clearing it is a legitimate action, not a failed save.
-    flash(v ? "Last.fm key saved." : "Last.fm key removed.");
+    if (!v) { lastfm.setKey(""); flash("Last.fm key removed."); return; }
+    if (!CLIENT_ID_RE.test(v)) { flash(hexKeyProblem("A Last.fm key", v), true); return; }
+    lfmSave.disabled = true;
+    lfmSave.textContent = "Checking…";
+    const result = await lastfm.checkKey(v);
+    lfmSave.disabled = false;
+    lfmSave.textContent = "Save key";
+    if (result === "invalid") { flash(LASTFM_KEY_REFUSED, true); return; }
+    lastfm.setKey(v);
+    flash(result === "ok" ? "Last.fm key saved." : "Last.fm key saved. Last.fm couldn't be reached to check it.");
   });
 
   document.getElementById("set-save-id")?.addEventListener("click", () => {
@@ -7379,8 +7508,8 @@ async function render() {
   // landing page has been seen, going straight to setup is the faster
   // path for someone returning to finish the job.
   if (!auth.getClientId() && !landingSeen()) return renderLanding();
-  if (!auth.getClientId()) return renderSetup();
-  if (!auth.isLoggedIn()) return renderConnect();
+  if (!auth.getClientId()) return renderSetupResume();
+  if (!auth.isLoggedIn()) return renderConnectResume();
   return renderHome();
 }
 
@@ -7669,7 +7798,7 @@ async function listenForNativeCallback() {
         const res = await auth.handleRedirectCallback();
         if (res && res.ok) await renderHome();
         else if (res && res.error) renderConnect(res.error);
-      }).catch(() => renderConnect("Couldn't finish connecting. Try again"));
+      }).catch(() => renderConnect("connect_failed"));
     });
   } catch (e) {
     // A native shell without the event API is a broken build, not a
@@ -7744,7 +7873,7 @@ async function boot() {
   if (cb.ok === false) {
     // Said on the connect step itself, where the retry is, rather than
     // in a flash that disappears.
-    return renderConnect(cb.error === "access_denied" ? "access was not allowed" : cb.error);
+    return renderConnect(cb.error);
   }
   if (cb.ok === true) {
     flash("Connected to Spotify.");

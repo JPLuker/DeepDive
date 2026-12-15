@@ -494,6 +494,13 @@
   .sort-row { display:flex; align-items:center; gap:8px; margin:4px 0 16px; }
   .sort-row label { font-size:13px; color:var(--muted); }
   .sort-select { font-family:'Geist',sans-serif; font-size:13px; padding:8px 8px; border-radius:var(--r-pill); border:1px solid var(--hairline); background:var(--field); color:var(--ink); }
+  /* Drawn by the page, not the system. WebKitGTK (the Linux app) painted
+     its own white box over --field, so in dark mode the white text sat on
+     white and the menu looked empty. The chevron is two gradient halves. */
+  .sort-select { -webkit-appearance:none; appearance:none; padding-right:28px;
+    background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position:calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size:5px 5px; background-repeat:no-repeat; }
+  .sort-select option { background:var(--card, var(--bg)); color:var(--ink); }
 
   /* Filled rows rather than a bordered list — the same treatment track
      rows and settings rows got. The actions stay visible: unlike a tile,
@@ -1702,6 +1709,6 @@
   <div id="flash-slot" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="wrap" id="view-root"><!-- views render here --></div>
 
-  <script type="module" src="../js/app.js?v=2.9.158"></script>
+  <script type="module" src="../js/app.js?v=2.9.159"></script>
 </body>
 </html>

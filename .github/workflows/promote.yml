@@ -1,0 +1,50 @@
+# Promote tested builds to the main release.
+#
+# Run by hand once a version's UNTESTED builds have been installed and
+# used on real devices (RELEASES.md 2.5). It publishes nothing new: the
+# exact tested files are copied, checked against their checksums and
+# renamed without "-UNTESTED". It creates the v<version> tag itself, at
+# the commit the builds came from, so there is nothing to tag first.
+name: Promote tested release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version that was tested, without the v (e.g. 3.0.0)"
+        required: true
+      platforms:
+        description: "Which platforms were tested"
+        type: choice
+        options: ["android linux", "android linux windows", "android", "linux"]
+        default: "android linux"
+      tested:
+        description: "Who tested, on what, and when (goes on the untested releases)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ github.event.inputs.version }}
+          PLATFORMS: ${{ github.event.inputs.platforms }}
+          TESTED: ${{ github.event.inputs.tested }}
+        run: |
+          # Inputs arrive through the environment, never pasted into the
+          # script, so a note with quotes in it can't change the command.
+          read -r -a list <<< "$PLATFORMS"
+          tools/ci-capture.sh "Promote $VERSION" bash tools/promote-release.sh "$VERSION" "$TESTED" "${list[@]}"

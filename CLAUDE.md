@@ -3,9 +3,96 @@
 Written for a future session with no memory of this one. Read this
 before touching anything.
 
-**Last updated at build 2.9.158.** If the build in `js/app.js` is well
+**Last updated at build 2.9.159.** If the build in `js/app.js` is well
 ahead of that, treat this file with suspicion and verify against the
 code — then bring it up to date.
+
+---
+
+## Offline test pass and the release step — 2.9.159
+
+Joseph, 15 Dec: "do as much as you can for each project for us to
+finalize them but I'll do the final test." So this session ran every
+TESTING.md check that needs no phone, no Lappy and no Spotify sign-in,
+fixed what failed, and built the step that publishes 3.0.0. Nothing is
+ticked in TESTING.md: ticks mean a real device (its own rule).
+
+**How it was tested.** Playwright's browser download is blocked in this
+environment, so the e2e tools under `tools/` can't run here. Instead:
+WebKitGTK's MiniBrowser driven by WebKitWebDriver and Selenium under
+Xvfb. That's the engine the Linux app uses, so a WebKitGTK-only bug
+(the dropdowns below) shows up. Spotify and Last.fm were a fake
+`fetch` with a small catalogue built to hit each dive rule: an ISRC
+duplicate on another release, a live album, a compilation with an
+unreleased track, an appears-on with one guest track, a 34-release
+artist, one-release artists. Every mode's counts matched it. The
+harness was not committed; it lived in the session.
+
+**Fixed** (all in `test_offline_test_pass.mjs`, 27 of its 28 checks
+fail on 2.9.158):
+- Reloading onboarding moved you: step 2 went back to 1, step 3 jumped
+  to 4. The step is kept in sessionStorage (`ONBOARD_STEP_KEY`) and
+  `renderSetupResume`/`renderConnectResume` return to it.
+- A 32-character key with a non-hex letter said "This one is 32".
+  `hexKeyProblem` names the real fault.
+- Sign-in errors showed "Spotify said: state_mismatch" or raw JSON.
+  `connectErrorText` turns each code into a sentence.
+- Settings saved any Last.fm key, even one Last.fm refuses.
+  `lastfm.checkKey` asks once (artist.getInfo); only error 10 or 26
+  counts as refused. Offline or an outage keeps the key and says it
+  wasn't checked. Onboarding does the same.
+- Find my genres during a Last.fm outage finished silently, and every
+  artist was stored as "no tags", so trying again did nothing until a
+  reload. Failures aren't stored now, `genreFailureNote` says what
+  happened, and `renderGenreSection` is awaited before the note (it
+  redraws the section and wiped it).
+- A damaged backup showed the parser's "JSON Parse error".
+  `UNREADABLE_BACKUP` in backup-import.js says it's damaged and nothing
+  changed.
+- In WebKitGTK, `.sort-select` got the GTK theme's white box, so in
+  dark mode white text sat on white. `appearance:none` with a gradient
+  chevron. Android's Chromium looked fine before and should be the same.
+- Dialogs didn't take focus: the Dip or Dive chooser opened with focus
+  on the search button and Tab walked the page behind. `holdFocus`
+  traps Tab, refocuses if the dialog redraws, and gives focus back.
+
+**Seen working, no change needed:** routes without a Client ID land on
+onboarding; the redirect URI and Copy; callback with good, tampered
+and refused state; silent token refresh; Disconnect keeps the Client
+ID; dive progress, cancel, resume from checkpoint, and a finished dive
+clears it; crate add (search, tile), remove survives reload; blocking
+is per feature, survives reload, a blocked artist can still be
+searched; backup round trip into a fresh profile, newer-version file
+refused; diagnostics carry no key values; theme switching; every mix
+tile opens; building a playlist; demo mode shows no unapproved artist
+and leaves live data alone; no sideways scroll at 390 px; landing
+links.
+
+**Stale TESTING.md items, corrected there:** backups have carried the
+Client ID and Last.fm key since 2.9.155 (Joseph asked for it), and
+import merges without asking because merge never overwrites. Still
+open: Settings shows the Last.fm key in full. The key isn't secret
+(Last.fm puts it in every request URL), so it was left for Joseph.
+
+**The release step.** `tools/promote-release.sh`, run by the manual
+"Promote tested release" workflow (`promote.yml`). It copies the files
+from `v<V>-untested-<platform>`, checks each against that release's
+SHA256SUMS.txt, drops "-UNTESTED" from the name (cmp proves the bytes
+are the same), writes new checksums, publishes `v<V>` as Latest with
+CHANGELOG notes and a Downloads section, then fetches it and checks
+flags, sizes and Latest. It creates the tag itself. It writes who
+tested it on the untested release's notes and never touches its files.
+`DRY_RUN=1` stops before publishing. Rules in
+`test_promote_release.mjs`.
+
+It refuses to promote a build whose BUILD isn't the release number.
+That's deliberate: the Android updater's stable channel requires the
+APK's versionName to equal the tag and the asset to be named
+`DeepDive-<V>-Android-universal.apk`, so a 2.9.x build can't become
+3.0.0 by renaming. **The final test has to run on a build already
+numbered 3.0.0.** The number is Joseph's to take; when he does, bump
+BUILD, add `## 3.0.0` to CHANGELOG.md, push with `[native-build]`,
+dispatch desktop with 3.0.0, and he tests those files.
 
 ---
 

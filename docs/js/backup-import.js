@@ -1,5 +1,7 @@
 // Feedback is delivered after any redraw, so success cannot disappear
 // with the old History DOM. Settings can also retain it beside Import.
+export const UNREADABLE_BACKUP = "That file isn't a DeepDive backup, or it's damaged. Nothing was changed.";
+
 export function wireBackupImport(input, button, { importData, feedback, onImported = () => {} }) {
   if (!input || !button) return;
   button.addEventListener('click', () => input.click());
@@ -11,7 +13,14 @@ export function wireBackupImport(input, button, { importData, feedback, onImport
     button.textContent = 'Importing…';
     feedback('Importing your backup…', false, false);
     try {
-      const summary = importData(JSON.parse(await file.text()), { mode: 'merge' });
+      let parsed;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch {
+        // The parser's own wording ("Unterminated string") means nothing to a person.
+        throw new Error(UNREADABLE_BACKUP);
+      }
+      const summary = importData(parsed, { mode: 'merge' });
       await onImported(summary);
       feedback(importMessage(summary), false, true);
     } catch (error) {

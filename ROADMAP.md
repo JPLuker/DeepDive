@@ -291,7 +291,32 @@ the pacing work. Neither has been looked at properly.
 
 ---
 
-## Stopping point, 15 Nov (build 2.9.155)
+## Stopping point, 15 Dec (build 2.9.159)
+
+### 1. Claude's queue
+
+**Empty.** This session ran every TESTING.md check that needs no
+device, fixed eight things (CLAUDE.md, 2.9.159), and added the
+"Promote tested release" workflow. Windows and Linux are built at
+2.9.159 again.
+
+### 2. Joseph's queue
+
+1. **Decide the number.** The promote step can only publish 3.0.0 from
+   builds already numbered 3.0.0, because the Android updater checks
+   the APK's version against the tag. So the final test runs on 3.0.0
+   builds. Joseph's call; once he says so, a session bumps and builds.
+2. **The final test**: TESTING.md's "Check this build" list, on the
+   phone and Lappy.
+3. **Then promote**: Actions → Promote tested release, with the version,
+   the platforms tested and who tested on what. It tags and publishes.
+4. Still open from before: the quota run for the duplicate scan,
+   artist photo permission, retaking the landing screenshots, #21's
+   Settings reorganisation.
+
+---
+
+## Stopping point, 15 Nov (build 2.9.155) — superseded by 15 Dec
 
 Same ordering rule as 20 Oct: Claude's list first, then everything that
 needs Joseph in one place.
@@ -510,6 +535,14 @@ release with notes. Version numbers are Joseph's to take.
   not mean there are none.
 
 ## Shipped since — build 2.9.120
+
+### 2.9.159 — Offline test pass, release step
+
+Joseph, 15 Dec: "do as much as you can ... but I'll do the final test."
+Every no-device check in TESTING.md, run in WebKitGTK against a fake
+Spotify. Fixed: onboarding reload, key messages, sign-in error wording,
+Last.fm key check, genres during an outage, damaged backups, dark
+dropdowns on Linux, dialog focus. Added the promote workflow.
 
 ### 2.9.158 — Covers, single refresh, pick where exports go
 

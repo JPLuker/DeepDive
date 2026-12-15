@@ -41,7 +41,7 @@ check('and the check says what is wrong', /This one is \$\{v\.length\}\./.test(s
 check('no render function is passed straight to a click listener', !/addEventListener\("click", render[A-Z]\w*\)/.test(src));
 
 // A failed login returns to the step where the retry is, with the reason.
-check('a refused login lands on connect with the reason', /return renderConnect\(cb\.error === "access_denied"/.test(src));
+check('a refused login lands on connect with the reason', /return renderConnect\(cb\.error\);/.test(src) && /function connectErrorText\(code\)/.test(src));
 check('and the invalid redirect case is named before the button', /Invalid redirect URI<\/em>, the address from step 1/.test(src));
 
 // Style: no second wordmark (the header has one), no em dashes in the copy.
